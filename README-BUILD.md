@@ -1,4 +1,4 @@
-# HandoffShell 构建与打包说明
+# RSSH-Handoff 构建与打包说明
 
 本目录是 RSSH 桌面端的完整工作区：源码、编译缓存、NSIS 打包脚本与全部产物都在这里。
 工具链本身（Rust / MSYS2 / NSIS / Node）是系统级安装，不随目录迁移，版本与路径见下。
@@ -6,7 +6,7 @@
 ## 目录结构
 
 ```
-HandoffShell\
+RSSH-Handoff\
   app\                   Tauri 主程序 crate（rssh-app：窗口、托盘、MCP、命令层）
   core\                  业务内核（会话、SSH、DB、AI）
   cli\                   命令行与 rssh-mcp 桥接（stdio MCP 入口在这里）
@@ -45,15 +45,15 @@ HandoffShell\
 ## 一键构建
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File D:\PycharmProjects\HandoffShell\build.ps1
+powershell -ExecutionPolicy Bypass -File D:\PycharmProjects\RSSH-Handoff\build.ps1
 # 只重建安装包（前端与 exe 不动）
-powershell -ExecutionPolicy Bypass -File D:\PycharmProjects\HandoffShell\build.ps1 -SkipFrontend -SkipRust
+powershell -ExecutionPolicy Bypass -File D:\PycharmProjects\RSSH-Handoff\build.ps1 -SkipFrontend -SkipRust
 ```
 
 脚本做的事，等价于下面四步，可手工执行：
 
 ```bash
-cd D:/PycharmProjects/HandoffShell
+cd D:/PycharmProjects/RSSH-Handoff
 npx vite build                       # 前端 → dist/，被 exe 以 brotli 压缩嵌入
 
 export PATH="/c/msys64/mingw64/bin:$HOME/.cargo/bin:$PATH"

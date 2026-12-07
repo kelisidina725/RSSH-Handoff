@@ -1,5 +1,5 @@
 ﻿<#
-    一键构建 HandoffShell（RSSH 桌面端）：前端 -> 主程序 -> 安装包。
+    一键构建 RSSH-Handoff（RSSH 桌面端）：前端 -> 主程序 -> 安装包。
 
     用法：
       powershell -ExecutionPolicy Bypass -File .\build.ps1

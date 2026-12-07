@@ -1,4 +1,4 @@
-# HandoffShell
+# RSSH-Handoff
 
 跨平台终端工作台：SSH / SFTP / 串口 / Telnet 一体化客户端，Tauri 2 + Rust + Svelte 5。
 本仓库是 [rssh](https://github.com/rssh-org/rssh) 的非官方二次开发分支，补上了终端底部功能区、
