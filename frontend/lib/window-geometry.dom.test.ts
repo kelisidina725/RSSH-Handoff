@@ -9,6 +9,8 @@ const f = vi.hoisted(() => ({
   show: vi.fn(async () => {}),
   outerPosition: vi.fn(async () => ({ x: 0, y: 0 })),
   outerSize: vi.fn(async () => ({ width: 1280, height: 840 })),
+  innerSize: vi.fn(async () => ({ width: 1264, height: 793 })),
+  isMaximized: vi.fn(async () => false),
   onMoved: vi.fn(async () => () => {}),
   onResized: vi.fn(async () => () => {}),
 }));
@@ -21,6 +23,8 @@ vi.mock("@tauri-apps/api/window", () => ({
     show: f.show,
     outerPosition: f.outerPosition,
     outerSize: f.outerSize,
+    innerSize: f.innerSize,
+    isMaximized: f.isMaximized,
     onMoved: f.onMoved,
     onResized: f.onResized,
   }),
@@ -31,7 +35,7 @@ vi.mock("@tauri-apps/api/window", () => ({
   LogicalSize: class { constructor(public width: number, public height: number) {} },
 }));
 
-const { applyWindowGeometry, defaultSize, fitInto, landsOnMonitor, trackWindowGeometry } =
+const { applyWindowGeometry, defaultSize, fitInto, isMaximizedRect, landsOnMonitor, trackWindowGeometry } =
   await import("./window-geometry");
 
 /** 1920x1080 at 125% — the logical screen is 1536x864, not 1920x1080. */
@@ -86,6 +90,20 @@ describe("window geometry", () => {
     expect(fitted).toEqual({ x: 1920, y: 0, width: 1920, height: 1080 });
   });
 
+  it("rejects a maximized frame recorded as a normal rectangle", () => {
+    // Windows outer rect of a maximized window on a 1920x1080 work area.
+    expect(isMaximizedRect({ x: -9, y: -9, width: 1938, height: 1038 }, [scaled])).toBe(true);
+    expect(isMaximizedRect({ x: 0, y: 0, width: 1200, height: 800 }, [scaled])).toBe(false);
+  });
+
+  it("recentres instead of reopening a maximized frame", async () => {
+    localStorage.setItem("window-geometry-v2", JSON.stringify({ x: -9, y: -9, width: 1938, height: 1038 }));
+    await applyWindowGeometry();
+    expect(f.setPosition).not.toHaveBeenCalled();
+    expect(f.center).toHaveBeenCalled();
+    expect(localStorage.getItem("window-geometry-v2")).toBeNull();
+  });
+
   it("reopens at the remembered size and position", async () => {
     localStorage.setItem("window-geometry-v2", JSON.stringify({ x: 100, y: 90, width: 1200, height: 800 }));
     await applyWindowGeometry();
@@ -116,10 +134,11 @@ describe("window geometry", () => {
     expect(f.show).toHaveBeenCalled();
   });
 
-  it("records the window after a move settles", async () => {
+  it("records the client size after a move settles", async () => {
     vi.useFakeTimers();
     f.outerPosition.mockResolvedValue({ x: 300, y: 200 });
-    f.outerSize.mockResolvedValue({ width: 1500, height: 950 });
+    f.outerSize.mockResolvedValue({ width: 1516, height: 997 });
+    f.innerSize.mockResolvedValue({ width: 1500, height: 950 });
     const stop = await trackWindowGeometry();
     // The module hands onMoved its own debounce; call it the way the plugin would.
     const schedule = f.onMoved.mock.calls[0][0] as () => void;
@@ -130,6 +149,18 @@ describe("window geometry", () => {
     expect(JSON.parse(localStorage.getItem("window-geometry-v2")!)).toEqual({
       x: 300, y: 200, width: 1500, height: 950,
     });
+  });
+
+  it("keeps the last rectangle when the window is maximized", async () => {
+    vi.useFakeTimers();
+    f.isMaximized.mockResolvedValue(true);
+    const stop = await trackWindowGeometry();
+    const schedule = f.onMoved.mock.calls[0][0] as () => void;
+    schedule();
+    await vi.advanceTimersByTimeAsync(600);
+    vi.useRealTimers();
+    stop();
+    expect(localStorage.getItem("window-geometry-v2")).toBeNull();
   });
 
   it("stays out of the way when the app is hosted inside an IDE", async () => {

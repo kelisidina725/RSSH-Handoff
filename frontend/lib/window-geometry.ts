@@ -41,6 +41,8 @@ const MIN_TRACKED_HEIGHT = 240;
 /** How much of the window must stay visible for a saved spot to be reused. */
 const MIN_VISIBLE_WIDTH = 240;
 const MIN_VISIBLE_HEIGHT = 120;
+/** Visible coverage above this fraction of a monitor means "maximized". */
+const MAXIMIZED_COVER_RATIO = 0.92;
 
 interface Rect {
   x: number;
@@ -95,6 +97,19 @@ export function landsOnMonitor(rect: Rect, monitors: Monitor[]): boolean {
   );
 }
 
+/**
+ * A maximized window covers nearly its whole monitor (Windows reports an outer
+ * rect slightly larger than the work area, e.g. -9,-9 1938x1038 on 1920x1080).
+ * Such a record is a maximized frame accidentally saved, not a deliberate size;
+ * reopening it pins the window to the screen (and under the taskbar).
+ */
+export function isMaximizedRect(rect: Rect, monitors: Monitor[]): boolean {
+  return monitors.some((monitor) =>
+    visibleWidth(rect, monitor) >= monitor.size.width * MAXIMIZED_COVER_RATIO
+    && visibleHeight(rect, monitor) >= monitor.size.height * MAXIMIZED_COVER_RATIO,
+  );
+}
+
 /** Shrink and slide a remembered rectangle until it sits inside one monitor. */
 export function fitInto(rect: Rect, monitors: Monitor[]): Rect {
   const host = monitors.reduce(
@@ -136,7 +151,7 @@ export async function applyWindowGeometry(): Promise<void> {
   try {
     const monitors = await availableMonitors();
     const saved = read();
-    if (saved && monitors.length && landsOnMonitor(saved, monitors)) {
+    if (saved && monitors.length && landsOnMonitor(saved, monitors) && !isMaximizedRect(saved, monitors)) {
       const rect = fitInto(saved, monitors);
       await win.setSize(new PhysicalSize(rect.width, rect.height));
       await win.setPosition(new PhysicalPosition(rect.x, rect.y));
@@ -172,7 +187,13 @@ export async function trackWindowGeometry(): Promise<() => void> {
   async function save(): Promise<void> {
     if (stopped) return;
     try {
-      const [position, size] = await Promise.all([win.outerPosition(), win.outerSize()]);
+      // Never persist a maximized frame: Windows reports the whole work area
+      // (e.g. -9,-9 1938x1038), which would reopen as a screen-filling window.
+      // Keep the last normal rectangle instead.
+      if (await win.isMaximized()) return;
+      // outerSize includes the invisible resize border; setSize() applies to
+      // the client area. Mixing the two grows the window a few px every launch.
+      const [position, size] = await Promise.all([win.outerPosition(), win.innerSize()]);
       if (size.width < MIN_TRACKED_WIDTH || size.height < MIN_TRACKED_HEIGHT) return;
       const rect: Rect = {
         x: position.x,
