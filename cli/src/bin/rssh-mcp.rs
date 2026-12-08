@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ErrorData, Implementation,
-    ListToolsResult, ServerCapabilities, ServerConfig,
+    ListToolsResult, ResultType, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{RunningService, ServiceExt};
 use rmcp::transport::stdio;
@@ -22,6 +22,19 @@ mod mcp_bridge;
 #[derive(Clone)]
 struct Bridge {
     upstream: Arc<RunningService<RoleClient, ()>>,
+}
+
+// 上游 HTTP 会话走旧修订，rmcp 会剥掉 resultType；转发给 2026-07-28 客户端时补回。
+fn complete_list_tools(mut result: ListToolsResult) -> ListToolsResult {
+    result.result_type.get_or_insert(ResultType::COMPLETE);
+    result
+}
+
+fn complete_call_tool(mut response: CallToolResponse) -> CallToolResponse {
+    if let CallToolResponse::Complete(result) = &mut response {
+        result.result_type.get_or_insert(ResultType::COMPLETE);
+    }
+    response
 }
 
 impl ServerHandler for Bridge {
@@ -40,6 +53,7 @@ impl ServerHandler for Bridge {
             .peer()
             .list_tools(None)
             .await
+            .map(complete_list_tools)
             .map_err(|error| ErrorData::internal_error(error.to_string(), None))
     }
 
@@ -48,13 +62,14 @@ impl ServerHandler for Bridge {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        tokio::select! {
+        let response = tokio::select! {
             _ = context.ct.cancelled() => Ok(CallToolResult::structured_error(
                 serde_json::json!({"code": "request_cancelled"})
             ).into()),
             result = self.upstream.call_tool_once(request) => result
                 .map_err(|error| ErrorData::internal_error(error.to_string(), None)),
-        }
+        }?;
+        Ok(complete_call_tool(response))
     }
 }
 
@@ -93,5 +108,37 @@ async fn main() {
     if let Err(error) = server.waiting().await {
         eprintln!("{}", ErrorData::internal_error(error.to_string(), None));
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relayed_results_gain_result_type_when_upstream_stripped_it() {
+        let mut tools = ListToolsResult::with_all_items(Vec::new());
+        tools.result_type = None;
+        assert_eq!(
+            complete_list_tools(tools).result_type,
+            Some(ResultType::COMPLETE)
+        );
+
+        let mut call = CallToolResult::structured_error(serde_json::json!({"code": "test"}));
+        call.result_type = None;
+        let response = complete_call_tool(CallToolResponse::Complete(call));
+        let CallToolResponse::Complete(result) = response else {
+            panic!("complete response must stay complete");
+        };
+        assert_eq!(result.result_type, Some(ResultType::COMPLETE));
+    }
+
+    #[test]
+    fn existing_result_type_is_kept() {
+        let tools = ListToolsResult::with_all_items(Vec::new());
+        assert_eq!(
+            complete_list_tools(tools).result_type,
+            Some(ResultType::COMPLETE)
+        );
     }
 }
