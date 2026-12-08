@@ -175,6 +175,18 @@ FunctionEnd
 ; a loop that keeps re-spawning tasklist is exactly the shape that ends up
 ; looking like a hang, and one direct question is faster to act on anyway.
 Function EnsureNotRunning
+  ; rssh-mcp.exe (stdio MCP server) and rssh-cli.exe keep the payload files
+  ; open even when the GUI is not running, so Delete/File fail on upgrade.
+  ; They have no unsaved UI state - stop them silently before writing.
+  ; rssh.exe is handled below with a prompt because it may hold a live session.
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM rssh-mcp.exe /F'
+  Pop $R0
+  Pop $R1
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM rssh-cli.exe /F'
+  Pop $R0
+  Pop $R1
+  Sleep 500
+
   Call DetectRunning
   ${If} $Running != "1"
     !insertmacro StepLog "rssh not running"
