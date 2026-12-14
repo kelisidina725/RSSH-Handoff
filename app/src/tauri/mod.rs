@@ -136,6 +136,18 @@ pub fn run_with(
         .try_init();
 
     let builder = tauri::Builder::default().manage(platform);
+    // The guard must be registered before every other plugin: a second process
+    // has to be rejected before it starts a tray icon or an MCP control service.
+    #[cfg(any(macos, windows, linux))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            // The window may be hidden in the notification area, so focusing
+            // alone would not bring it back — restore it like the tray does.
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
     // Official plugins ship no OHOS backend (see the Cargo.toml target table
     // that gates them); every other target registers them exactly as before.
     #[cfg(any(macos, windows, linux, android, ios))]
