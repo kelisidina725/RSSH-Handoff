@@ -48,9 +48,10 @@ impl RuntimeCapabilities {
             directory_transfer: cfg!(any(windows, macos, linux, android, ios)),
             plugins: true,
             native_clipboard: cfg!(any(windows, macos, linux)),
-            // App Store/TestFlight manages native iOS releases. Browser clients
-            // follow their RSSH server's policy, not the browser's operating system.
-            release_update_check: !cfg!(ios),
+            // RSSH-Handoff is a fork on its own version line (1.0.13xx) and no
+            // longer tracks upstream rssh-org/rssh releases. Checking upstream
+            // would only surface misleading "update available" prompts.
+            release_update_check: false,
             system_back: cfg!(android),
             status_bar_hidden: cfg!(any(android, ios)),
             mcp_server: cfg!(any(windows, macos, linux)),
@@ -154,7 +155,7 @@ mod tests {
         assert_eq!(value.as_object().unwrap().len(), 20);
         assert_eq!(value["cloudDiscovery"], true);
         assert_eq!(value["fileMultiSelect"], true);
-        assert_eq!(value["releaseUpdateCheck"], !cfg!(ios));
+        assert_eq!(value["releaseUpdateCheck"], false);
         assert_eq!(value["systemBack"], cfg!(android));
         assert_eq!(value["statusBarHidden"], cfg!(any(android, ios)));
         assert_eq!(value["terminalKeybar"], cfg!(any(android, ios)));
@@ -182,6 +183,6 @@ mod tests {
         assert!(!capabilities.status_bar_hidden);
         assert!(!capabilities.terminal_keybar);
         assert!(capabilities.local_pty);
-        assert!(capabilities.release_update_check);
+        assert!(!capabilities.release_update_check);
     }
 }

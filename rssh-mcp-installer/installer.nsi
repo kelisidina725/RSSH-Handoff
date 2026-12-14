@@ -24,8 +24,8 @@ Unicode true
 
 
 !define APP_NAME "RSSH"
-!define APP_VERSION "1.0.13-mcp"
-!define APP_FILE_VERSION "1.0.13.0"
+!define APP_VERSION "1.0.1301-mcp"
+!define APP_FILE_VERSION "1.0.1301.0"
 !define APP_PUBLISHER "rssh"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RSSH"
 !define APP_KEY "Software\RSSH"
@@ -37,9 +37,9 @@ Unicode true
 !define ROOT "${__FILEDIR__}"
 
 !ifdef TEST_MODE
-  !define OUT_NAME "rssh-1.0.13-mcp-setup-test.exe"
+  !define OUT_NAME "rssh-1.0.1301-mcp-setup-test.exe"
 !else
-  !define OUT_NAME "rssh-1.0.13-mcp-setup.exe"
+  !define OUT_NAME "rssh-1.0.1301-mcp-setup.exe"
 !endif
 
 Name "${APP_NAME} ${APP_VERSION}"
@@ -61,7 +61,7 @@ VIProductVersion "${APP_FILE_VERSION}"
 VIAddVersionKey "ProductName" "RSSH with fixed stdio MCP entry"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "LegalCopyright" "Copyright (c) rssh"
-VIAddVersionKey "FileDescription" "RSSH 1.0.13 installer with fixed stdio MCP entry"
+VIAddVersionKey "FileDescription" "RSSH 1.0.1301 installer with fixed stdio MCP entry"
 VIAddVersionKey "FileVersion" "${APP_FILE_VERSION}"
 VIAddVersionKey "ProductVersion" "${APP_FILE_VERSION}"
 
