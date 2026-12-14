@@ -909,6 +909,14 @@
         gap: 2px;
     }
 
+    /* The embedded host hides overflow and delegates scrolling to the list.
+       The list must be a bounded flex item or its rows get clipped instead. */
+    .sftp.embedded .file-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
     .file-row {
         display: grid;
         grid-template-columns: 24px 1fr 60px 90px;
